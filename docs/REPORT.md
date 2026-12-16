@@ -79,7 +79,7 @@ The database `shop_ledger` consists of **4 normalized tables** (`database/schema
 The application follows a **3-tier client-server architecture**:
 
 ```text
-[ React 18 SPA (Port 5173) ]
+[ React 19 SPA (Port 5173) ]
         │  Axios + Bearer JWT (HTTP/JSON)
         ▼
 [ FastAPI Backend (Port 8000) ]
