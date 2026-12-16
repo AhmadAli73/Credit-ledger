@@ -112,7 +112,7 @@ The application follows a **3-tier client-server architecture**:
    - *Screenshot:* `docs/screenshots/07-dashboard.png`
 3. **WhatsApp Reminder Service:** 30-day overdue detection, Roman Urdu message preview, international phone conversion (`0301-1234567` → `923011234567`), `wa.me` launch, and persistent `Reminder Sent` logging.
    - *Screenshot:* `docs/screenshots/15-reminders.png`
-4. **Report Generation Service:** 6-month pure CSS bar chart, top 5 defaulters, all-time summary, and print-friendly CSS (`window.print()`).
+4. **Report Generation Service:** 6-month pure CSS bar chart, top 5 defaulters (with address), all-time summary, daily closing (`Aaj ka Hisaab` via `GET /reports/daily`), CSV export (`customers.csv`, `monthly-report.csv`), and print-friendly CSS (`window.print()`) on both Reports and Customer Khata.
    - *Screenshot:* `docs/screenshots/16-reports.png`
 5. **Search & Filtering Service:** Backend query parameters `search` and `status` on `GET /customers`.
 
@@ -144,6 +144,7 @@ All endpoints are documented interactively in Swagger UI at `http://localhost:80
 | `GET` | `/reports/monthly` | Yes | Last 6 months udhaar vs payment |
 | `GET` | `/reports/top-defaulters` | Yes | Top 5 customers by balance |
 | `GET` | `/reports/summary` | Yes | All-time totals and counts |
+| `GET` | `/reports/daily` | Yes | Daily closing (`Aaj ka Hisaab`) summary |
 | `GET` | `/reminders/overdue` | Yes | Overdue list + `wa.me` links (`19-swagger-reminders-overdue.png`) |
 | `POST` | `/reminders/{id}/send` | Yes | Mark reminder sent (`201`) |
 | `GET` | `/reminders` | Yes | Reminder history |
@@ -153,13 +154,19 @@ All endpoints are documented interactively in Swagger UI at `http://localhost:80
 
 ## 9. Testing Summary
 
-- **Offline Unit & Schema Verification:**
-  - Verified `calculate_customer_metrics`, `format_whatsapp_phone`, `build_reminder_message`, `build_whatsapp_link`, and `_last_six_months`.
-  - Verified Pydantic validation rejects `amount <= 0`, future `entry_date`, invalid `type`, invalid email, and short passwords.
-  - Verified AI model outputs: Allah Ditta (`score=1.0, high`), Muhammad Ramzan (`score=0.85, high`), Imran Ahmed (`score=0.05, low`).
-  - Verified Vite production build (`npm run build` → `94 modules transformed`, `0` errors) and Postman collection (`20` requests across `7` folders).
-- **Live End-to-End Verification:**
-  - Pending XAMPP MySQL startup on port `3306` to execute `schema.sql`, `seed.sql`, live Swagger checks, and browser UI rehearsal.
+- **Automated Test Suite (`pytest`):**
+  - `14 passed in 5.63s` across `backend/tests/test_helpers.py`, `backend/tests/test_schemas.py`, `backend/tests/test_predict.py`, and `backend/tests/test_api_smoke.py`.
+  - Covers balance/status/30-day overdue boundary (`30` vs `31` days), `wa.me/92...` phone conversion, Pakistani mobile normalization (`03011234567` → `0301-1234567`), `Decimal` & future-date validation, `503` AI fallback, and `401` auth guards.
+- **Live End-to-End API & Database Verification (MySQL via XAMPP 8.2, `localhost:3306`):**
+  - `database/schema.sql` and `database/seed.sql` executed twice in a row with zero errors; `SHOW TABLES` confirmed all 4 tables (`users`, `customers`, `ledger_entries`, `reminders`).
+  - `GET /dashboard/stats`: `total_outstanding = 59500.0`, `today_udhaar = 500.0`, `today_payment = 3200.0`, `overdue_count = 4`, `customer_count = 8`.
+  - `GET /customers` & `GET /customers/{id}/entries`: `8` customers; Muhammad Ramzan has `6` entries with final `running_balance = 12500.0`.
+  - `GET /reminders/overdue` & `POST /reminders/{id}/send`: `4` overdue customers with `https://wa.me/92...` links; clear customer returns `400`; active customer returns `201`.
+  - `GET /reports/monthly`, `GET /reports/top-defaulters`, `GET /reports/daily`: `6` monthly buckets; #1 defaulter `Allah Ditta` (`Near Jamia Masjid`, `Rs 18,750`); daily closing `net = 2700.0`, `entries_count = 3`, `top_payment_customer = Ghulam Mustafa`.
+  - `POST /predict/risk`: Allah Ditta → `high (1.0)`, Imran Ahmed → `low (0.05)`.
+  - `GET /docs` (Swagger UI): `HTTP 200`.
+- **Frontend Production Build:** `npm run build` passed (`95 modules transformed`, `0` errors).
+- **Screenshots (`docs/screenshots/`):** Checklist is in `docs/screenshots/README.md`; `01`–`05` (MySQL Workbench) and `06`–`19` (Browser/Swagger) PNGs are to be captured manually before final submission.
 
 ---
 
