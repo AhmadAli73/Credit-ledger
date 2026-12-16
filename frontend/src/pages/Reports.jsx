@@ -5,12 +5,13 @@
 
 import { useEffect, useState } from "react";
 import api, { getApiErrorMessage } from "../api";
-import { formatMoney } from "../utils";
+import { downloadCsv, formatMoney } from "../utils";
 
 export default function Reports() {
   const [monthly, setMonthly] = useState([]);
   const [defaulters, setDefaulters] = useState([]);
   const [summary, setSummary] = useState(null);
+  const [daily, setDaily] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -20,15 +21,17 @@ export default function Reports() {
       setLoading(true);
       setError("");
       try {
-        const [monthlyRes, defaultersRes, summaryRes] = await Promise.all([
+        const [monthlyRes, defaultersRes, summaryRes, dailyRes] = await Promise.all([
           api.get("/reports/monthly"),
           api.get("/reports/top-defaulters"),
           api.get("/reports/summary"),
+          api.get("/reports/daily"),
         ]);
         if (active) {
           setMonthly(monthlyRes.data);
           setDefaulters(defaultersRes.data);
           setSummary(summaryRes.data);
+          setDaily(dailyRes.data);
         }
       } catch (err) {
         if (active) {
@@ -49,6 +52,14 @@ export default function Reports() {
     ...monthly.flatMap((m) => [m.total_udhaar, m.total_payment])
   );
 
+  function handleExportMonthlyCsv() {
+    downloadCsv(
+      "monthly-report.csv",
+      ["Month", "Label", "Total Udhaar", "Total Payment"],
+      monthly.map((m) => [m.month, m.label, m.total_udhaar, m.total_payment])
+    );
+  }
+
   return (
     <div className="reports-page">
       <div className="page-header">
@@ -56,13 +67,23 @@ export default function Reports() {
           <h1 className="page-title">Reports</h1>
           <p className="page-subtitle">Monthly udhaar vs payment summary and top defaulters</p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary no-print"
-          onClick={() => window.print()}
-        >
-          Print Report
-        </button>
+        <div className="no-print" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={handleExportMonthlyCsv}
+            disabled={monthly.length === 0}
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => window.print()}
+          >
+            Print Report
+          </button>
+        </div>
       </div>
 
       {error && <div className="alert-error">{error}</div>}
@@ -105,6 +126,44 @@ export default function Reports() {
               </div>
             </div>
           </div>
+
+          {daily && (
+            <div className="card" style={{ marginBottom: "20px" }}>
+              <h2 className="section-title">Aaj ka Hisaab (Daily Closing · {daily.date})</h2>
+              <div className="stats-grid" style={{ marginBottom: 0 }}>
+                <div className="stat-card">
+                  <div className="stat-label">Today&apos;s Udhaar</div>
+                  <div className="stat-value" style={{ color: "var(--danger)" }}>
+                    Rs {formatMoney(daily.today_udhaar)}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Today&apos;s Payment</div>
+                  <div className="stat-value" style={{ color: "var(--primary)" }}>
+                    Rs {formatMoney(daily.today_payment)}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Net Cash Flow</div>
+                  <div
+                    className="stat-value"
+                    style={{ color: daily.net >= 0 ? "var(--primary)" : "var(--danger)" }}
+                  >
+                    {daily.net >= 0 ? "+" : "-"} Rs {formatMoney(Math.abs(daily.net))}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Entries Today / Top Payment</div>
+                  <div className="stat-value" style={{ fontSize: "16px" }}>
+                    {daily.entries_count} entries
+                    {daily.top_payment_customer
+                      ? ` · Rs ${formatMoney(daily.top_payment_amount)} (${daily.top_payment_customer})`
+                      : ""}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="dashboard-grid">
             <div className="card">

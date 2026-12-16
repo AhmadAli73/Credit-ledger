@@ -20,6 +20,9 @@ export default function CustomerKhata() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [entrySearch, setEntrySearch] = useState("");
+  const [monthFilter, setMonthFilter] = useState("all");
+
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [entryModalType, setEntryModalType] = useState("udhaar");
   const [editingEntry, setEditingEntry] = useState(null);
@@ -86,7 +89,21 @@ export default function CustomerKhata() {
   }
 
   if (error && !customer) {
-    return (
+    const availableMonths = Array.from(
+    new Set(entries.map((e) => String(e.entry_date).slice(0, 7)))
+  ).sort((a, b) => b.localeCompare(a));
+
+  const isFiltered = Boolean(entrySearch.trim()) || monthFilter !== "all";
+  const filteredEntries = entries.filter((entry) => {
+    const matchesSearch =
+      !entrySearch.trim() ||
+      (entry.description || "").toLowerCase().includes(entrySearch.trim().toLowerCase());
+    const matchesMonth =
+      monthFilter === "all" || String(entry.entry_date).startsWith(monthFilter);
+    return matchesSearch && matchesMonth;
+  });
+
+  return (
       <div>
         <button type="button" className="btn btn-ghost" onClick={() => navigate("/customers")}>
           ← Back to Customers
@@ -107,9 +124,38 @@ export default function CustomerKhata() {
     }
   }
 
+  let shopName = "Shop Ledger System";
+  try {
+    const stored = JSON.parse(localStorage.getItem("user") || "{}");
+    if (stored.shop_name) shopName = stored.shop_name;
+  } catch {
+    // Fallback to default shop name
+  }
+
+  const availableMonths = Array.from(
+    new Set(entries.map((e) => String(e.entry_date).slice(0, 7)))
+  ).sort((a, b) => b.localeCompare(a));
+
+  const isFiltered = Boolean(entrySearch.trim()) || monthFilter !== "all";
+  const filteredEntries = entries.filter((entry) => {
+    const matchesSearch =
+      !entrySearch.trim() ||
+      (entry.description || "").toLowerCase().includes(entrySearch.trim().toLowerCase());
+    const matchesMonth =
+      monthFilter === "all" || String(entry.entry_date).startsWith(monthFilter);
+    return matchesSearch && matchesMonth;
+  });
+
   return (
     <div>
-      <div className="page-header">
+      <div className="print-only" style={{ marginBottom: "14px", borderBottom: "1px solid #ccc", paddingBottom: "8px" }}>
+        <div style={{ fontSize: "18px", fontWeight: 700 }}>{shopName} — Customer Statement</div>
+        <div style={{ fontSize: "12px", color: "#555" }}>
+          Printed on {new Date().toLocaleDateString("en-PK")}
+        </div>
+      </div>
+
+      <div className="page-header no-print">
         <button type="button" className="btn btn-ghost" onClick={() => navigate("/customers")}>
           ← Back to Customers
         </button>
@@ -164,7 +210,7 @@ export default function CustomerKhata() {
         </div>
       </div>
 
-      <div className="khata-actions">
+      <div className="khata-actions no-print">
         <button type="button" className="btn btn-primary" onClick={() => openAddEntry("udhaar")}>
           + Add Udhaar
         </button>
@@ -176,17 +222,66 @@ export default function CustomerKhata() {
             WhatsApp Reminder
           </button>
         )}
+        <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
+          Print Statement
+        </button>
       </div>
 
+      <div className="toolbar no-print">
+        <input
+          type="text"
+          className="form-input search-input"
+          placeholder="Search entries by description..."
+          aria-label="Search entries by description"
+          value={entrySearch}
+          onChange={(e) => setEntrySearch(e.target.value)}
+        />
+        <select
+          className="form-select status-select"
+          value={monthFilter}
+          onChange={(e) => setMonthFilter(e.target.value)}
+          aria-label="Filter entries by month"
+        >
+          <option value="all">All Months</option>
+          {availableMonths.map((m) => (
+            <option key={m} value={m}>{m}</option>
+          ))}
+        </select>
+        {isFiltered && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setEntrySearch("");
+              setMonthFilter("all");
+            }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      {isFiltered && (
+        <div className="row-sub no-print" style={{ marginBottom: "10px" }}>
+          Showing {filteredEntries.length} of {entries.length} entries — running balance reflects full account history.
+        </div>
+      )}
+
       <div className="card" style={{ padding: 0 }}>
-        {entries.length === 0 ? (
+        {filteredEntries.length === 0 ? (
           <div className="empty-box">
-            <p className="empty-text" style={{ marginBottom: "12px" }}>
-              No entries in this khata yet. Record an udhaar or payment to get started.
-            </p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => openAddEntry("udhaar")}>
-              + Add Udhaar
-            </button>
+            {isFiltered ? (
+              <p className="empty-text">No entries match your search or month filter.</p>
+            ) : (
+              <>
+                <p className="empty-text" style={{ marginBottom: "12px" }}>
+                  No entries in this khata yet. Record an udhaar or payment to get started.
+                </p>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => openAddEntry("udhaar")}>
+                  + Add Udhaar
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="table-wrap">
@@ -198,11 +293,11 @@ export default function CustomerKhata() {
                   <th>Udhaar</th>
                   <th>Payment</th>
                   <th>Running Balance</th>
-                  <th style={{ textAlign: "right" }}>Actions</th>
+                  <th className="no-print" style={{ textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {entries.map((entry) => (
+                {filteredEntries.map((entry) => (
                   <tr key={entry.id}>
                     <td className="num">{entry.entry_date}</td>
                     <td>{entry.description || "—"}</td>
@@ -223,7 +318,7 @@ export default function CustomerKhata() {
                         ? `Advance Rs ${formatMoney(Math.abs(entry.running_balance))}`
                         : `Rs ${formatMoney(entry.running_balance)}`}
                     </td>
-                    <td style={{ textAlign: "right" }}>
+                    <td className="no-print" style={{ textAlign: "right" }}>
                       <div className="row-actions">
                         <button
                           type="button"

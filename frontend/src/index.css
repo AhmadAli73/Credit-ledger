@@ -664,6 +664,10 @@ tr:last-child td {
   font-size: 14px;
 }
 
+.print-only {
+  display: none;
+}
+
 .list-stack {
   display: flex;
   flex-direction: column;
@@ -985,6 +989,10 @@ tr:last-child td {
   .no-print,
   button {
     display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
   }
 
   .main-content {

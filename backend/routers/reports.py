@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session, selectinload
 from database import get_db
 from helpers import calculate_customer_metrics
 from models import Customer, LedgerEntry, User
-from schemas import MonthlyReportItem, ReportSummaryResponse, TopDefaulterItem
+from schemas import (
+    DailyClosingResponse,
+    MonthlyReportItem,
+    ReportSummaryResponse,
+    TopDefaulterItem,
+)
 from security import get_current_user
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
@@ -151,4 +156,47 @@ def get_report_summary(
         total_payment_all_time=round(total_payment_all_time, 2),
         overdue_count=overdue_count,
         clear_count=clear_count,
+    )
+
+
+@router.get("/daily", response_model=DailyClosingResponse)
+def get_daily_closing(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return today's closing summary (Aaj ka Hisaab) for the logged-in shopkeeper."""
+    today = date.today()
+    rows = (
+        db.query(LedgerEntry, Customer.name)
+        .join(Customer, LedgerEntry.customer_id == Customer.id)
+        .filter(
+            Customer.user_id == current_user.id,
+            LedgerEntry.entry_date == today,
+        )
+        .all()
+    )
+
+    today_udhaar = 0.0
+    today_payment = 0.0
+    top_payment_amount = 0.0
+    top_payment_customer = None
+
+    for entry, customer_name in rows:
+        amount = float(entry.amount)
+        if entry.type == "udhaar":
+            today_udhaar += amount
+        elif entry.type == "payment":
+            today_payment += amount
+            if amount > top_payment_amount:
+                top_payment_amount = amount
+                top_payment_customer = customer_name
+
+    return DailyClosingResponse(
+        date=today,
+        today_udhaar=round(today_udhaar, 2),
+        today_payment=round(today_payment, 2),
+        net=round(today_payment - today_udhaar, 2),
+        entries_count=len(rows),
+        top_payment_amount=round(top_payment_amount, 2),
+        top_payment_customer=top_payment_customer,
     )

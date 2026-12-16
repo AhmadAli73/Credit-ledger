@@ -18,6 +18,7 @@ function isWithinSevenDays(dateString) {
 
 export default function Reminders() {
   const [overdueList, setOverdueList] = useState([]);
+  const [history, setHistory] = useState([]);
   // Map of customer_id -> most recent sent_at ISO string
   const [lastSentMap, setLastSentMap] = useState({});
   const [sendingId, setSendingId] = useState(null);
@@ -36,6 +37,7 @@ export default function Reminders() {
         ]);
         if (active) {
           setOverdueList(overdueRes.data);
+          setHistory(historyRes.data);
           const sentMap = {};
           for (const item of historyRes.data) {
             if (item.status === "sent" && !(item.customer_id in sentMap)) {
@@ -64,6 +66,7 @@ export default function Reminders() {
     try {
       const res = await api.post(`/reminders/${item.customer_id}/send`);
       window.open(res.data.whatsapp_link, "_blank", "noopener,noreferrer");
+      setHistory((prev) => [res.data, ...prev]);
       setLastSentMap((prev) => ({
         ...prev,
         [item.customer_id]: res.data.sent_at || new Date().toISOString(),
@@ -155,6 +158,42 @@ export default function Reminders() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {!loading && (
+        <div className="card" style={{ marginTop: "24px" }}>
+          <h2 className="section-title">Reminder History</h2>
+          {history.length === 0 ? (
+            <p className="empty-text">No reminders sent yet.</p>
+          ) : (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Message</th>
+                    <th>Sent At</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((h) => (
+                    <tr key={h.id}>
+                      <td style={{ fontWeight: 600 }}>{h.customer_name}</td>
+                      <td style={{ maxWidth: "420px" }}>{h.message}</td>
+                      <td className="num">
+                        {h.sent_at ? new Date(h.sent_at).toLocaleString("en-PK") : "—"}
+                      </td>
+                      <td>
+                        <span className="pill pill-clear">{h.status}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

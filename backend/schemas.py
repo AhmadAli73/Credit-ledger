@@ -230,6 +230,18 @@ class ReportSummaryResponse(BaseModel):
     clear_count: int
 
 
+class DailyClosingResponse(BaseModel):
+    """Response body for GET /reports/daily (Aaj ka Hisaab)."""
+
+    date: date
+    today_udhaar: float
+    today_payment: float
+    net: float
+    entries_count: int
+    top_payment_amount: float
+    top_payment_customer: Optional[str] = None
+
+
 class OverdueReminderItem(BaseModel):
     """Overdue customer item for GET /reminders/overdue."""
 

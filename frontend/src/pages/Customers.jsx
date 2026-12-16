@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 import api, { getApiErrorMessage } from "../api";
 import ConfirmDialog from "../components/ConfirmDialog";
 import CustomerModal from "../components/CustomerModal";
-import { formatMoney } from "../utils";
+import { downloadCsv, formatMoney } from "../utils";
 
 const STATUS_ORDER = { overdue: 0, active: 1, clear: 2 };
 
@@ -114,6 +114,14 @@ export default function Customers() {
     }
   }
 
+  function handleExportCsv() {
+    downloadCsv(
+      "customers.csv",
+      ["Name", "Phone", "Address", "Balance", "Status"],
+      sortedCustomers.map((c) => [c.name, c.phone, c.address || "", c.balance, c.status])
+    );
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -124,9 +132,19 @@ export default function Customers() {
             <strong className="num">Rs {formatMoney(totalOutstanding)}</strong>
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={openAddModal}>
-          + Add Customer
-        </button>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={handleExportCsv}
+            disabled={sortedCustomers.length === 0}
+          >
+            Export CSV
+          </button>
+          <button type="button" className="btn btn-primary" onClick={openAddModal}>
+            + Add Customer
+          </button>
+        </div>
       </div>
 
       <div className="toolbar">
